@@ -23,9 +23,10 @@ export function create(question, track, jurisdiction, asOf) {
 }
 export function policyState(p,state) {
   if (p.area!=='全国' && p.area!==state.jurisdiction) return '地区不适用';
+  if (p.announced_or_issued && state.asOf<p.announced_or_issued && p.checked_through) return '该日尚未发文';
   if (p.effective_from && state.asOf<p.effective_from) return '尚未生效';
   if (p.effective_to && state.asOf>p.effective_to) return '已到期';
-  if (state.asOf>snapshot) return '超出证据快照';
+  if (state.asOf>(p.checked_through||snapshot)) return '超出证据快照';
   if (p.announced_or_issued && state.asOf<p.announced_or_issued) return '该日尚未发文';
   if (!p.effective_from) return '背景或历史批次';
   return '快照内，仍需核对资格';

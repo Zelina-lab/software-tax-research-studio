@@ -1,3 +1,4 @@
+import {makeDataDesk,makeKnowledgeDesk} from './knowledge-workbench.js';
 import {chainModel,rdModel,productModel,demandModel,staffingModel,ledgerTemplates,toCsv,publicCases} from './research-lab.js';
 import {businessModels} from './business.js';
 import {sector,sources,policies,gates,queries,labels,statusLabel,example,snapshot,create,policyState,topicPool,plans,review,confirm,back,supplement,addTopic,calculate,toMarkdown,sourceType,isShuiwu,searchSources} from './engine.js';
@@ -18,9 +19,9 @@ const format=n=>new Intl.NumberFormat('zh-CN',{maximumFractionDigits:4}).format(
 const act=t=>document.querySelector('#announce').textContent=t;
 function flash(e,t){e.textContent=t;act(t);}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{document.querySelector('#storage-note').textContent='浏览器暂不能保存进度';}}
-const viewLabels={ask:'自由提问',workflow:'研究流程',notes:'研究笔记',business:'软件业务',evidence:'政策法规',calc:'税负测算',lab:'研究实验室'};
+const viewLabels={knowledge:'专题知识库',industry:'产业数据',ask:'自由提问',workflow:'研究流程',notes:'研究笔记',business:'软件业务',evidence:'政策法规',calc:'税负测算',lab:'研究实验室'};
 function selectTab(name,initialNoteType='all'){tab=name;document.querySelector('#main').dataset.view=tab;document.querySelector('#view-name').textContent=viewLabels[tab];
- for(const b of document.querySelectorAll('.workspace-nav [data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}render(name==='notes'&&initialNoteType==='source',initialNoteType);}
+ for(const b of document.querySelectorAll('.workspace-nav [data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}render(name==='notes'&&initialNoteType==='source',initialNoteType);window.scrollTo({top:0,behavior:'instant'});}
 const collapse=document.querySelector('#collapse-nav');
 collapse.addEventListener('click',()=>{const state=document.querySelector('#platform').classList.toggle('collapsed');collapse.setAttribute('aria-expanded',String(!state));collapse.title=state?'展开侧栏':'收起侧栏';collapse.querySelector('.nav-text').textContent=collapse.title;});
 for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>selectTab(b.dataset.tab));
@@ -48,7 +49,7 @@ function showPolicies(list,s){
       sections:[(pol?.summary||src.usage),'来源类型：'+sourceType(src),'核查日期：'+s.asOf+'；研究地区：'+s.jurisdiction],
       sources:[{...src,status:pol?policyState(pol,s):sourceType(src)}]});}catch(e){feedback.textContent=e.message;}},'quiet');
     return card(el('div',{class:'evidence-line'},chip(id),chip(sourceType(src),isShuiwu(src)?'warn':''),pol?chip(policyState(pol,s),policyState(pol,s).includes('仍需')?'good':'warn'):src.date&&src.date>s.asOf?chip('该日尚未发文','warn'):null),el('div',{class:'evidence-title'},sourceLink(id)),p(pol?.summary||src.usage,'hint'),
-     src.publisher||src.date?p([src.publisher,src.date].filter(Boolean).join(' · '),'hint'):null,
+     src.publisher||src.date?p([src.publisher,src.date,src.checked_through?'核查 '+src.checked_through:null].filter(Boolean).join(' · '),'hint'):null,
      src.related?.length?el('div',{class:'evidence-line'},'对照官方来源：',...src.related.map(i=>el('a',{href:sources[i].url,target:'_blank',rel:'noopener noreferrer',title:sources[i].title},i))):null,
      pol?p(pol.area+' · '+(pol.effective_from||'生效日需核')+(pol.effective_to?' 至 '+pol.effective_to:''),'hint'):null,el('div',{class:'actions'},mark,feedback));
   }));
@@ -160,14 +161,17 @@ function panel(parent){
     button(g===7?'确认并生成研究设计':'确认并继续',()=>{try{keepSupplement();state=confirm(state,read());persist();render(true);act(state.complete?'研究设计已生成':'已进入 G'+state.gate);}catch(e){flash(err,e.message);}},'primary'))));
 }
 function evidence(){
-  const c=el('section',{class:'card stack'},...title('政策法规','共 '+Object.keys(sources).length+' 项。官方文件用于核对规则，税屋转载及解读用于查线索与看案例；研究参考不作政策依据。资料为本地快照；政策基准截至2026-12-08，行业证据补充至2026-12-24。'));
+  const c=el('section',{class:'card stack'},...title('政策法规','共 '+Object.keys(sources).length+' 项。官方文件用于核对规则，税屋转载及解读用于查线索与看案例；研究参考不作政策依据。资料为本地快照；政策基准2026-12-08，新增法规及行业证据核查至2026-12-24。'));
   const q=el('input',{placeholder:'例如：并购、算力、即征即退、V4',maxlength:200}), type=el('select',{},option('all','全部来源'),option('official','官方文件与办税解读'),option('shuiwu','税屋 · 实务与转载'),option('research','行业与研究参考')),
-    reg=el('input',{value:state?.jurisdiction||'全国',maxlength:60}), day=el('input',{type:'date',value:state?.asOf||snapshot}), out=el('div',{}), count=p('','hint');
+    stateFilter=el('select',{},option('all','所有状态'),option('new','近期新增（11月起）'),option('upcoming','尚未生效'),option('active','按已知日期已生效（需核验）'),option('expired','已到期或尚未发文')),
+    category=el('select',{},option('all','全部类别'),...Array.from(new Set(Object.values(policies).map(x=>x.category))).sort().map(x=>option(x,x))),
+    reg=el('input',{value:state?.jurisdiction||'全国',maxlength:60}), day=el('input',{type:'date',value:'2026-12-24'}), out=el('div',{}), count=p('','hint');
   count.setAttribute('role','status');
-  const update=()=>{const list=searchSources(q.value,type.value),s={asOf:day.value||snapshot,jurisdiction:reg.value.trim()||'全国'};
-    count.textContent='找到 '+list.length+' 项来源'; out.replaceChildren(showPolicies(list,s));};
-  const form=el('form',{class:'stack'},el('div',{class:'cols'},field('查找关键词或来源编号',q),field('来源类型',type)),el('div',{class:'cols'},field('地区',reg),field('核查日期',day)),el('div',{class:'actions'},el('button',{class:'btn primary',type:'submit'},'查找来源'),button('查看已收藏政策',()=>selectTab('notes','source'))));
-  form.addEventListener('submit',e=>{e.preventDefault();update();});type.addEventListener('change',update);update();c.append(form,count,out);return c;
+  const update=()=>{const s={asOf:day.value||'2026-12-24',jurisdiction:reg.value.trim()||'全国'};
+    const list=searchSources(q.value,type.value).filter(id=>{const pol=policies[id],src=sources[id],status=pol?policyState(pol,s):'';return (category.value==='all'||pol?.category===category.value)&&(stateFilter.value==='all'||stateFilter.value==='new'&&((pol?.announced_or_issued||src.date||'')>='2026-11-01')||stateFilter.value==='upcoming'&&status==='尚未生效'||stateFilter.value==='active'&&pol?.effective_from&&pol.effective_from<=s.asOf&&(!pol.effective_to||pol.effective_to>=s.asOf)||stateFilter.value==='expired'&&['已到期','该日尚未发文'].includes(status));}).sort((a,b)=>(sources[b].date||policies[b]?.announced_or_issued||'').localeCompare(sources[a].date||policies[a]?.announced_or_issued||''));
+    count.textContent='找到 '+list.length+' 项来源。政策记录保留逐条核查日期。'; out.replaceChildren(showPolicies(list,s));};
+  const form=el('form',{class:'stack'},el('div',{class:'cols'},field('查找关键词或来源编号',q),field('来源类型',type)),el('div',{class:'cols'},field('地区',reg),field('核查日期',day)),el('div',{class:'cols'},field('生效状态',stateFilter),field('政策类别',category)),el('div',{class:'actions'},el('button',{class:'btn primary',type:'submit'},'查找来源'),button('查看已收藏政策',()=>selectTab('notes','source'))));
+  form.addEventListener('submit',e=>{e.preventDefault();update();});for(const node of [type,stateFilter,category,day])node.addEventListener('change',update);q.addEventListener('input',update);update();c.append(el('div',{class:'policy-timeline'},...['P24','P63','P531','P383'].map(id=>{const x=sources[id],pol=policies[id];return el('article',{class:'policy-mini'},chip(pol.effective_from&&pol.effective_from>'2026-12-24'?'尚未生效':'近期发布',pol.effective_from&&pol.effective_from>'2026-12-24'?'warn':'good'),el('strong',{},sourceLink(id)),p('发文 '+x.date+' · '+(pol.effective_from?'生效 '+pol.effective_from:'实施细节见原文'),'hint'));})),form,count,out);return c;
 }
 let lastCalc=null;
 function calc(){
@@ -292,6 +296,8 @@ function render(focus=false,initialNoteType='all'){
   if(tab==='ask'){root.replaceChildren(makeQna(el,button,field,p,askDraft));askDraft=null;}
   if(tab==='workflow'){const body=el('section',{class:'card stack'});panel(body);root.replaceChildren(el('div',{class:'work'},sidebar(),body));}
   if(tab==='evidence')root.replaceChildren(evidence());
+  if(tab==='knowledge')root.replaceChildren(makeKnowledgeDesk({el,p,button,field,dl,save:saveNote,ask:question=>{askDraft={question};selectTab('ask');}}));
+  if(tab==='industry')root.replaceChildren(makeDataDesk({el,p,button,field,dl}));
   if(tab==='calc')root.replaceChildren(calc());
   if(tab==='lab')root.replaceChildren(labView());
   if(tab==='notes')root.replaceChildren(notesView(initialNoteType));

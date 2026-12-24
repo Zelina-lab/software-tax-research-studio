@@ -1,14 +1,14 @@
-import {reply} from './local-answer.js';
+import {reply,knowledgeCounts} from './local-answer.js';
 import {businessModels,getQuestionGuide} from './business.js';
 import {saveNote,noteMetrics} from './notes.js';
-const quick=['200万元工资换成算力，企业和供应链的增值税怎么变？','训练算力能做研发加计扣除吗？','软件并购时，股权收购和资产收购有什么区别？','上海算力券现在还可以申请吗？'];
+const quick=['今年软件行业的产值如何变化？','软件行业历年收入和利润','2026年12月政策更新','200万元工资换成算力，企业和供应链的增值税怎么变？','训练算力能做研发加计扣除吗？','软件并购时，股权收购和资产收购有什么区别？','上海算力券现在还可以申请吗？'];
 let chat=[];
 let activeBusiness='';
 const calcNames={sales:'原不含税销售额（万元）',wages:'原工资总额（万元）',other:'其他可抵扣进项（万元）',compute:'外购算力净价（万元）',output:'销项税率（%）',rate:'算力税率（%）',share:'本期可抵比例（%）',salesDelta:'未税销售增减（万元）'};
 const exampleInputs={sales:1000,wages:500,other:12,compute:200,output:6,rate:6,share:100,salesDelta:0};
 const statusNames={answered:'知识库回答',scenario:'情景试算',needs_inputs:'需要更多条件',needs_verification:'待进一步核验',out_of_scope:'知识库暂无覆盖'};
 export function makeQna(el,button,field,p,preset){
-  const defaultPlaceholder='例如：外购算力替代用工，会怎样影响软件企业本环节的增值税？';
+  const defaultPlaceholder='例如：今年软件行业的产值如何变化？也可提问税务政策、收入模式与企业经营。';
   const input=el('textarea',{id:'qa-question-input',required:true,maxlength:600,placeholder:defaultPlaceholder});
   if(preset?.question){input.value=preset.question;activeBusiness=preset.model||'';}
   const businessBox=el('select',{class:'qa-business-select'},el('option',{value:''},'不限软件业务'),
@@ -67,11 +67,13 @@ export function makeQna(el,button,field,p,preset){
   const form=el('form',{class:'stack qa-form'},field('业务口径（选填）',businessBox),guidance,field('输入你的问题',input),templateFeedback,numberBox,
     el('div',{class:'actions'},submit,clean,hint),error);
   applyGuide();
+  const kc=knowledgeCounts();
+  const coverage=el('div',{class:'ask-coverage'},[[kc.topics,'知识专题'],[kc.sources,'公开来源'],[kc.policies,'政策条目'],[kc.observations,'指标值']].map(([n,l])=>el('div',{},el('strong',{},n),el('small',{},l))));
   const root=el('section',{class:'card stack qa', 'aria-labelledby':'qa-title'},
     el('div',{class:'qa-intro'},el('div',{class:'kicker'},'不必先创建课题'),el('h2',{id:'qa-title'},'自由提问'),
        p('问软件财税、产业链、并购或选题。回答附原文；没有依据时会标明待核验。','lead')),
-    p('可以按自己的话问','qa-label'),mainExamples,log,form,
-    p('政策资料基准截至2026-12-08，行业证据补充至2026-12-24。知识库检索与模拟计算在浏览器本地完成，不上传个人问题。不实时联网，不是通用大模型；请勿输入保密或个人敏感资料。','hint'));
+    p('可以按自己的话问','qa-label'),mainExamples,log,form,coverage,
+    p('政策资料基准2026-12-08，新增法规与行业证据核查至2026-12-24。知识库检索与模拟计算在浏览器本地完成，不上传个人问题。不实时联网，不是通用大模型；请勿输入保密或个人敏感资料。','hint'));
   function paint(){
     log.replaceChildren(...chat.map(({q,r})=>{
       let ans=null;

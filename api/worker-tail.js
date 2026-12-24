@@ -20,7 +20,7 @@ export default {async fetch(request){
   try{body=JSON.parse(await bounded(request));}catch(e){return json({error:e instanceof RangeError?'payload_too_large':'invalid_json'},e instanceof RangeError?413:400);}
   try{return json(reply(body));}catch(e){return json({error:'invalid_input',message:e.message},422);}
  }
- if(path==='/api/health')return json({status:'ok',service:'software-tax-qna',snapshot:'2026-12-08',industry_snapshot:'2026-12-24'});
+ if(path==='/api/health')return json({status:'ok',service:'software-tax-qna',snapshot:'2026-12-08',industry_snapshot:'2026-12-24',policy_supplement:'2026-12-24',coverage:knowledgeCounts()});
  if(path==='/api/v1/ask/schema')return json({endpoint:'/api/v1/ask',method:'POST',body:{question:'必填，1–600字',history:'可选，最近最多3条问题',scenario_context:'可选，上一轮 scenario_inputs；只在显式追问沿用',jurisdiction:'可选，中国大陆属地',business_model:'可选，saas / license / industrial / api / deal',as_of:'可选，YYYY-MM-DD',scenario:{sales:1000,wages:500,other:12,output:6,compute:200,rate:6,share:100,salesDelta:0}},modes:['answered','scenario','needs_verification','needs_inputs','out_of_scope'],auth:'公开访问；浏览器同源请求',storage:'不存储提问及答案'});
  if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD',...headers}});
  const key=path==='/'||path==='/ask'?'/index.html':path;
