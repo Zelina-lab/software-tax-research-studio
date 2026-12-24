@@ -1,0 +1,11 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/build-qna.mjs && node scripts/dev-preview.mjs",
+    "build": "node scripts/build-qna.mjs",
+    "test": "node scripts/build-qna.mjs && node scripts/check-gates.mjs && node scripts/check-business.mjs && node scripts/check-guides.mjs && node scripts/check-scenario.mjs && node scripts/check-source-expansion.mjs && node scripts/check-public-lab.mjs"
+  },
+  "name": "software-tax-research-studio",
+  "version": "2.0.0"
+}

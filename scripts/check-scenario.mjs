@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import worker from '../dist/server/index.js';
+const ask=async body=>{const r=await worker.fetch(new Request('https://test.site/api/v1/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));return [r.status,await r.json()];};
+const q='原不含税销售额 1200 万元，原工资 500 万元，其他进项 15 万元，外购算力 150 万元，销项税率 6%，算力税率 6%，本期可抵 80%，试算。';
+let [,a]=await ask({question:q});assert.equal(a.status,'scenario',JSON.stringify(a));assert.equal(a.scenario.base,57);assert.equal(a.scenario.alt,49.8);
+let [,b]=await ask({question:'如果其他条件不变，本期可抵比例改成50%呢？',history:[q],scenario_context:a.scenario_inputs});assert.equal(b.scenario.alt,52.5);assert.equal(b.scenario_inputs.compute,150);
+let [,c]=await ask({question:'外购算力300万元，帮我算一下税负'});assert.equal(c.status,'needs_inputs');assert.equal(c.scenario_partial.compute,300);assert.ok(c.missing_fields.includes('sales'));
+let [,d]=await ask({question:'如果只能抵扣一半呢？',history:['200万元工资换成算力，企业和供应链的增值税怎么变？']});assert.equal(d.scenario.alt,42);
+let [,e]=await ask({question:'巴黎旅游吃什么？'});assert.equal(e.status,'out_of_scope');
+let [,f]=await ask({question:'研发费用如何加计扣除？',scenario_context:a.scenario_inputs});assert.equal(f.status,'answered');
+let [,g]=await ask({question:'其他条件不变，未税销售增加200万元呢？',scenario_context:a.scenario_inputs});assert.equal(Number(g.scenario.alt.toFixed(2)),61.8);
+let [,h]=await ask({question:'假设算力税率改为9%呢？'});assert.equal(h.status,'needs_inputs');
+let [,i]=await ask({question:'如果算力进项永久不能抵扣呢？',scenario_context:a.scenario_inputs});assert.equal(i.scenario.alt,57);
+let [code]=await ask({question:'直接算',scenario:{...a.scenario_inputs,share:120}});assert.equal(code,422);
+console.log('10 scenario cases verified');

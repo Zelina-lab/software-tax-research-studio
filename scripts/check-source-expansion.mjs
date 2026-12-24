@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {sources,isShuiwu,sourceType,searchSources,policyState,policies} from '../dist/engine.js';
+import {reply} from '../api/answer.js';
+const sw=searchSources('','shuiwu');
+assert.equal(sw.length,4);
+assert.deepEqual(searchSources('税屋 并购','shuiwu'),['SW4']);
+assert.deepEqual(searchSources('税屋 即征即退','shuiwu'),['SW1','SW2']);
+assert.ok(searchSources('算力','official').includes('V14'));
+assert.ok(searchSources('数据资源','official').includes('M8'));
+assert.ok(searchSources('浙江 即征即退','official').includes('V15'));
+for(const id of sw){
+ assert.equal(new URL(sources[id].url).hostname,'www.shui5.cn');
+ assert.match(sourceType(sources[id]),/^税屋/);
+ assert.ok(sources[id].related.every(k=>Object.hasOwn(sources,k)&&!isShuiwu(sources[k])));
+}
+const rental=reply({question:'机架和服务器租赁适用什么税率？'});
+assert.equal(rental.status,'answered');
+assert.match(rental.sections[0].answer,/13%/);
+assert.ok(rental.sources.some(x=>x.id==='V14'));
+const merger=reply({question:'企业合并分立对关键股东有什么要求？'});
+assert.equal(merger.status,'answered');
+assert.ok(merger.sources.some(x=>x.id==='M7'));
+assert.ok(merger.related_reading.some(x=>x.id==='SW4'));
+assert.ok(merger.sources.every(x=>!isShuiwu(x)));
+const product=reply({question:'软件产品即征即退的适用范围是什么？'});
+assert.ok(product.sources.some(x=>x.id==='V4'));
+assert.ok(product.related_reading.some(x=>x.id==='SW2'));
+assert.ok(product.sources.every(x=>!isShuiwu(x)));
+assert.equal(policyState(policies.M7,{asOf:'2026-01-01',jurisdiction:'全国'}),'尚未生效');
+console.log('Verified four Shuiwu entries, official cross-checks, search filters, and separated API references.');
